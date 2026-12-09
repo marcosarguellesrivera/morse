@@ -15,8 +15,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         // El workflow de GitHub pasa el número de ejecución para que cada APK
         // se instale encima de la anterior.
-        versionCode (System.getenv("VERSION_CODE") ?: "1").toInteger()
-        versionName "1.0." + (System.getenv("VERSION_CODE") ?: "0")
+        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+        versionName = "1.0." + (System.getenv("VERSION_CODE") ?: "0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -30,17 +30,17 @@ android {
     signingConfigs {
         release {
             if (keystore) {
-                storeFile file(keystore)
-                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "morse"
-                keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                storeFile = file(keystore)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "morse"
+                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
             }
         }
     }
     buildTypes {
         release {
-            minifyEnabled false
-            signingConfig keystore ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled = false
+            signingConfig = keystore ? signingConfigs.release : signingConfigs.debug
         }
     }
 }
