@@ -292,7 +292,13 @@ textarea.answer-input { text-align: left; font-size: 1.1rem; resize: vertical; d
 
 .toggle { display: flex; gap: 12px; align-items: flex-start; margin: 14px 0; cursor: pointer; }
 .toggle input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; margin-top: 2px; }
-.toggle span { display: flex; flex-direction: column; }
+.toggle span { display: flex; flex-direction: column; min-width: 0; }
+.time-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 14px 0; }
+.time-input {
+  min-width: 0; width: 7.5em; padding: 8px 10px; border-radius: 12px; border: 2px solid var(--line);
+  background: var(--card-2); color: var(--text); font: inherit; font-size: 1.1rem; text-align: center;
+}
+.time-input:focus { outline: none; border-color: var(--accent); }
 
 .groups { font-family: ui-monospace, monospace; font-size: 1.3rem; letter-spacing: .1em; word-break: break-all; }
 .groups .hit { color: var(--ok); }
@@ -463,7 +469,9 @@ body.in-lesson .view { max-width: none; padding: 0; }
 }
 .circle-btn .ico { width: 30px; height: 30px; }
 .circle-btn .q { font-size: 1.9rem; font-weight: 500; }
-.home-titles { text-align: center; }
+/* Altura fija del bloque de títulos: la cabecera de Secciones usa la misma
+   para que su botón de cerrar quede justo donde está el de menú. */
+.home-titles { text-align: center; min-height: 4.8rem; display: flex; flex-direction: column; justify-content: center; }
 .home-sec { color: var(--muted); font-size: 1.05rem; }
 .home-titles h1 { margin: 0; font-size: 2.2rem; font-weight: 900; }
 .home-stats {
@@ -501,32 +509,36 @@ body.in-lesson .view { max-width: none; padding: 0; }
 .st.locked { color: var(--muted); width: 26px; height: 26px; }
 .st.dot { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); margin: 4px; }
 .lc-modes {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 14px;
-  padding: 16px; border-top: 2px solid var(--line);
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 12px;
+  padding: 14px; border-top: 2px solid var(--line);
 }
+/* Icono encima del texto: siempre centrado y con aire, aunque el texto crezca. */
 .lc-mode {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  min-height: 64px; border-radius: 18px; border: 2px solid var(--line);
-  background: var(--card-2); color: var(--text); font: inherit; font-size: 1.25rem; font-weight: 800; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-width: 0; min-height: 76px; padding: 10px 8px; border-radius: 18px; border: 2px solid var(--line);
+  background: var(--card-2); color: var(--text); font: inherit; font-size: 1.1rem; font-weight: 800;
+  line-height: 1.2; text-align: center; overflow-wrap: anywhere; cursor: pointer;
 }
-.lc-mode .ico { width: 30px; height: 30px; color: var(--accent); }
+.lc-mode .ico { width: 28px; height: 28px; color: var(--accent); }
 .lc-mode.locked { color: var(--muted); cursor: default; }
 .lc-mode.locked .ico { color: var(--muted); }
 .next-sub { width: 100%; margin-top: 18px; }
 
-/* Todas las secciones */
+/* Todas las secciones: el botón de cerrar ocupa el sitio del de menú y el
+   selector de modo va a su lado, a la misma altura. */
 .sec-head {
-  display: flex; align-items: center; gap: 16px;
-  padding: calc(12px + env(safe-area-inset-top)) 16px 14px; max-width: 640px; margin: 0 auto;
+  display: flex; align-items: center; gap: 12px;
+  min-height: calc(4.8rem + 26px + env(safe-area-inset-top));
+  border-bottom: 1px solid var(--line); margin-bottom: 16px;
 }
-.sec-head h1 { margin: 0; font-size: 1.9rem; }
-.filter-wrap { background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 10px 16px; }
+.sec-head .circle-btn { flex: none; }
 .filter {
-  display: block; width: 100%; max-width: 608px; margin: 0 auto;
+  flex: 1; min-width: 0; height: 48px;
   border: 2px solid var(--line); border-radius: 99px; background: transparent; color: var(--text);
-  font: inherit; font-size: 1.05rem; padding: 10px 16px; cursor: pointer;
+  font: inherit; font-size: 1rem; padding: 0 16px; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.sec-list { display: flex; flex-direction: column; gap: 16px; padding: 16px; max-width: 640px; margin: 0 auto; }
+.sec-list { display: flex; flex-direction: column; gap: 16px; }
 .sec-card { background: var(--card); border: 2px solid var(--line); border-radius: 24px; overflow: hidden; }
 .sec-card.open { border-color: var(--accent-dark); }
 .sec-main {

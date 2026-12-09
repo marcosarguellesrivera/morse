@@ -282,7 +282,7 @@
       torch.release();
       S.out.torch = false;
     }
-    const full = state.route === 'lesson' || state.route === 'sections';
+    const full = state.route === 'lesson';
     document.body.classList.toggle('in-lesson', full);
     const tab = state.route === 'sections' ? 'course' : state.route;
     for (const b of nav.querySelectorAll('button')) b.classList.toggle('active', b.dataset.route === tab);
@@ -410,10 +410,8 @@
     const cur = currentSub();
     const filterIdx = Math.max(0, FILTERS.findIndex(([v]) => v === (S.modeFilter || 'both')));
     view.append(
-      h('header', { class: 'sec-head' },
-        h('button', { class: 'close-btn', 'aria-label': 'Cerrar', onclick: () => go('course') }, icon('close')),
-        h('h1', {}, 'Todas las secciones')),
-      h('div', { class: 'filter-wrap' },
+      h('header', { class: 'home-head sec-head' },
+        h('button', { class: 'circle-btn', 'aria-label': 'Cerrar secciones', onclick: () => go('course') }, icon('close')),
         h('button', {
           class: 'filter', onclick: () => {
             S.modeFilter = FILTERS[(filterIdx + 1) % FILTERS.length][0];
@@ -1171,28 +1169,28 @@
     const R = S.reminder;
     const draw = () => {
       const time = h('input', {
-        type: 'time', class: 'answer-input', value: Reminder.timeText(R.hour, R.minute),
+        type: 'time', class: 'time-input', value: Reminder.timeText(R.hour, R.minute),
         onchange: (e) => {
           const t = Reminder.parseTime(e.target.value);
           if (!t) return;
           Object.assign(R, t);
           save();
-          scheduleReminder().then(() => toast(`Recordatorio a las ${Reminder.timeText(R.hour, R.minute)}`));
+          if (R.on) scheduleReminder().then(() => toast(`Recordatorio a las ${Reminder.timeText(R.hour, R.minute)}`));
         }
       });
       body.replaceChildren(
-        h('p', { class: 'muted small' }, R.on
-          ? 'Cada día te avisa a esta hora, salvo si ya has practicado. Funciona sin conexión.'
-          : 'Un aviso cada día para hacer tu lección. Funciona sin conexión.'),
-        h('label', { class: 'field' }, 'Hora', time),
-        h('div', { class: 'row' },
-          R.on
-            ? h('button', { class: 'btn danger', onclick: () => setOn(false) }, 'Desactivar')
-            : h('button', { class: 'btn primary', onclick: () => setOn(true) }, 'Activar recordatorio'),
-          h('button', {
-            class: 'btn ghost', onclick: () => ensurePermission()
-              .then((ok) => ok && NativeApp.reminder.test().then(() => toast('El aviso llegará en unos segundos.')))
-          }, 'Probar aviso')));
+        h('label', { class: 'toggle' },
+          h('input', {
+            type: 'checkbox', checked: R.on,
+            onchange: (e) => { const box = e.target; setOn(box.checked).then((ok) => { if (!ok) box.checked = R.on; }); }
+          }),
+          h('span', {}, h('strong', {}, 'Avisarme cada día'),
+            h('small', { class: 'muted' }, 'Salvo si ya has practicado. Funciona sin conexión.'))),
+        h('label', { class: 'time-row' }, h('strong', {}, 'Hora'), time),
+        h('button', {
+          class: 'btn small ghost', onclick: () => ensurePermission()
+            .then((ok) => ok && NativeApp.reminder.test().then(() => toast('El aviso llegará en unos segundos.')))
+        }, 'Probar aviso'));
     };
     const ensurePermission = () => NativeApp.reminder.permission()
       .then((p) => (p === 'granted' ? p : NativeApp.reminder.requestPermission()))
@@ -1201,12 +1199,12 @@
         return p === 'granted';
       }, () => false);
     const setOn = (on) => (on ? ensurePermission() : Promise.resolve(true)).then((ok) => {
-      if (!ok) return;
+      if (!ok) return false;
       R.on = on;
       save();
       return scheduleReminder().then(() => {
         toast(on ? `Recordatorio activado a las ${Reminder.timeText(R.hour, R.minute)}` : 'Recordatorio desactivado');
-        draw();
+        return true;
       });
     });
     draw();
