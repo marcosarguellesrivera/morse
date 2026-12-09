@@ -21,8 +21,8 @@
 
   function body(streak) {
     return streak > 0
-      ? `Llevas ${streak} ${streak === 1 ? 'día' : 'días'} de racha. ¿Hacemos la lección de hoy? 📡`
-      : '¿Hacemos la lección de hoy? 📡';
+      ? `Llevas ${streak} ${streak === 1 ? 'día' : 'días'} de racha. ¿Hacemos la lección de hoy?`
+      : '¿Hacemos la lección de hoy?';
   }
 
   // Avisos desde hoy (si aún no es la hora y no has practicado) o desde

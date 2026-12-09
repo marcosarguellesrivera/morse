@@ -112,6 +112,9 @@
   // Iconos de trazo (24×24), dibujados para esta app.
   const ICONS = {
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/>',
+    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 5.5v-.5a1.5 1.5 0 00-1.5-1.5H5A1.5 1.5 0 003.5 5v9A1.5 1.5 0 005 15.5h.5"/>',
     play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
     eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     eyeOff: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>',
@@ -189,7 +192,7 @@
 
   // ------------------------------------------------------------ Progreso
 
-  const MODE_NAME = { receive: 'RECEPCIÓN', send: 'ENVÍO' };
+  const MODE_NAME = { receive: 'Recepción', send: 'Envío' };
   const MODE_LABEL = { receive: 'Recepción', send: 'Envío' };
   const MODE_ICON = { receive: 'dish', send: 'tower' };
   const FILTERS = [['both', 'Recepción y envío'], ['receive', 'Solo recepción'], ['send', 'Solo envío']];
@@ -747,10 +750,10 @@
 
   function resultMessage(pct, outOfLives) {
     if (outOfLives) return 'Te has quedado sin vidas. Repasa y vuelve a intentarlo.';
-    if (pct === 100) return '¡Perfecto! Lo tienes dominado.';
+    if (pct === 100) return 'Perfecto, lo tienes dominado.';
     if (pct >= 90) return 'Buen trabajo. Repetirla te ayudará a afianzarlo.';
     if (pct >= Course.PASS) return 'Superada. Un poco más de práctica y saldrá solo.';
-    return `Necesitas un ${Course.PASS} % para superarla. ¡Inténtalo otra vez!`;
+    return `Necesitas un ${Course.PASS} % para superarla. Vuelve a intentarlo.`;
   }
 
   // Anillo de progreso con el porcentaje de aciertos.
@@ -959,7 +962,7 @@
       if (ok) stats.ok++;
       updateStats();
       fb.className = 'feedback-inline ' + (ok ? 'ok' : 'bad');
-      fb.replaceChildren(ok ? '✔ ' : '✘ ', h('strong', {}, current.text), ' ', patternEl(current.morse));
+      fb.replaceChildren(icon(ok ? 'check' : 'close'), h('strong', {}, current.text), patternEl(current.morse));
       current = null;
       if (ok) setTimeout(() => { if (!current && document.body.contains(input)) nextItem(); }, 900);
     };
@@ -968,7 +971,7 @@
       h('p', {}, 'Escucha un elemento al azar y escríbelo. Pulsa Intro para comprobar.'),
       sourceSelect(() => { current = null; }),
       h('div', { class: 'row center' },
-        h('button', { class: 'play-btn big', 'aria-label': 'Reproducir', onclick: () => (current ? playMorse(current.morse) : nextItem()) }, '▶')),
+        h('button', { class: 'play-btn big', 'aria-label': 'Reproducir', onclick: () => (current ? playMorse(current.morse) : nextItem()) }, icon('play'))),
       input,
       h('div', { class: 'row' },
         h('button', { class: 'btn primary', onclick: check }, 'Comprobar'),
@@ -1065,10 +1068,10 @@
         if (!S.out.sound && !S.out.vibrate && !S.out.flash && !S.out.torch) {
           return toast('Activa al menos una salida: sonido, vibración, pantalla o linterna.');
         }
-        playBtn.textContent = '⏹ Parar';
-        playMorse(morse).then(() => { playBtn.textContent = '▶ Reproducir'; });
+        playBtn.replaceChildren(icon('stop'), 'Parar');
+        playMorse(morse).then(() => { playBtn.replaceChildren(icon('play'), 'Reproducir'); });
       }
-    }, '▶ Reproducir');
+    }, icon('play'), 'Reproducir');
     view.append(
       h('section', { class: 'card' },
         input,
@@ -1081,9 +1084,9 @@
             class: 'btn ghost', onclick: (e) => {
               const btn = e.currentTarget;
               const txt = Morse.isMorse(input.value) ? Morse.decode(morse) : morse;
-              if (txt && navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { btn.textContent = '✔ Copiado'; });
+              if (txt && navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { btn.replaceChildren(icon('check'), 'Copiado'); });
             }
-          }, '📋 Copiar')),
+          }, icon('copy'), 'Copiar')),
         h('p', { class: 'muted small' }, 'Los prosignos se escriben entre < >, por ejemplo <SK> o <AR>. La linterna funciona en Chrome para Android; en iPhone no está disponible.')));
     update();
   }
@@ -1344,15 +1347,13 @@
         h('p', { class: 'muted small' }, 'Aprender con caracteres rápidos y más espacio entre ellos ayuda a reconocer el sonido de cada letra en vez de contar puntos y rayas.'),
         slider('freq', 'Tono', 300, 1200, 10, (v) => `${v} Hz`),
         slider('volume', 'Volumen', 0.05, 1, 0.05, (v) => `${Math.round(v * 100)} %`),
-        h('button', { class: 'btn', onclick: () => playMorse(Morse.encode('PARIS')) }, '▶ Probar con «PARIS»'),
+        h('button', { class: 'btn', onclick: () => playMorse(Morse.encode('PARIS')) }, icon('play'), 'Probar con «PARIS»'),
         h('p', { class: 'muted small' }, 'En iPhone, el interruptor de silencio también silencia la app.')),
       h('section', { class: 'card' },
         h('h2', {}, 'Salidas'),
         h('p', { class: 'muted small' }, 'Cómo se transmite el Morse. También puedes cambiarlas durante una lección con los botones de arriba.'),
         outputsBar(),
-        h('p', { class: 'muted small' }, NativeApp
-          ? '🔊 sonido · 📳 vibración · ⚡ destello de pantalla · 🔦 linterna'
-          : '🔊 sonido · 📳 vibración · ⚡ destello de pantalla · 🔦 linterna (pide permiso de cámara; solo en Android)')),
+        !NativeApp && h('p', { class: 'muted small' }, 'La linterna pide permiso de cámara y solo funciona en Android.')),
       h('section', { class: 'card' },
         h('h2', {}, 'Envío'),
         slider('sendWpm', 'Velocidad de envío inicial', 4, 40, 1, (v) => `${v} ppm`),
