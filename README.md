@@ -2,7 +2,7 @@
 
 Aplicación web gratuita, sin anuncios y que funciona sin conexión para aprender
 código Morse paso a paso, inspirada en el curso de la app «Morse Code Complete».
-Se puede instalar en el móvil como si fuera una app (PWA).
+Se instala en Android como APK o, en cualquier móvil, como app web (PWA).
 
 ## Qué incluye
 
@@ -25,7 +25,7 @@ pantalla de Lecciones muestra el progreso de recepción, desafíos y envío y la
 
 **Salidas** (se activan y desactivan en cualquier momento, también durante una lección):
 🔊 sonido · 📳 vibración · ⚡ destello de pantalla · 🔦 linterna del móvil.
-La vibración y la linterna funcionan en Chrome para Android (la linterna pide permiso
+La vibración y la linterna funcionan en la app Android y en Chrome para Android (en Chrome la linterna pide permiso
 de cámara y necesita HTTPS); Safari en iPhone no permite ninguna de las dos.
 
 **Además**
@@ -38,7 +38,47 @@ de cámara y necesita HTTPS); Safari en iPhone no permite ninguna de las dos.
   caracteres y velocidad efectiva (espaciado Farnsworth), tono, volumen, velocidad de envío
   y opción de desbloquear todo.
 
-## Usarla
+## App Android (APK)
+
+La forma recomendada de usarla en el móvil. Lleva todos los archivos dentro, así que
+funciona sin conexión desde el primer momento, y el recordatorio diario se programa en
+el propio móvil (notificaciones locales): no hace falta servidor ni conexión.
+
+### Compilarla
+
+La compila GitHub Actions (`.github/workflows/apk.yml`): pestaña *Actions → APK → Run
+workflow*. Al terminar crea una release `v1.0.N` con el archivo `morse-1.0.N.apk`.
+Ábrela desde el móvil, descarga la APK e instálala (Android pedirá permitir instalar
+apps de esa fuente). Las versiones nuevas se instalan encima y conservan el progreso.
+
+Para que todas las APK lleven la misma firma, el repositorio necesita dos secretos
+(*Settings → Secrets and variables → Actions*):
+
+- `ANDROID_KEYSTORE_BASE64`: el almacén de claves en base64.
+- `ANDROID_KEYSTORE_PASSWORD`: su contraseña.
+
+No pierdas el almacén ni su contraseña: con otra clave Android no deja actualizar y
+habría que desinstalar la app (y se perdería el progreso). Sin estos secretos la APK se
+firma con una clave de depuración distinta en cada compilación.
+
+### Recordatorio diario
+
+En la app: *Ajustes → Recordatorio diario → Activar recordatorio* y elige la hora.
+Deja programados los avisos de los próximos 30 días y los renueva cada vez que abres
+la app. Si ese día ya has practicado, no avisa; si tienes racha, te la recuerda. Si
+pasas más de 30 días sin abrirla, los avisos se acaban hasta que vuelvas a entrar.
+
+### Compilarla en local
+
+Hace falta JDK 21 y el Android SDK:
+
+```bash
+npm install
+npm run sync                 # copia la web a www/ y la pasa al proyecto android/
+cd android && ./gradlew assembleDebug
+```
+
+## Versión web
 
 No necesita compilación ni dependencias. Basta con servir la carpeta:
 
@@ -46,41 +86,9 @@ No necesita compilación ni dependencias. Basta con servir la carpeta:
 npm start          # o: python3 -m http.server 8080
 ```
 
-y abrir <http://localhost:8080>.
-
-### Instalarla en el móvil
-
-1. Publica el repositorio con **GitHub Pages**: *Settings → Pages → Build and deployment →
-   Deploy from a branch*, elige la rama y la carpeta `/ (root)`.
-2. Abre la URL que te da GitHub (`https://<usuario>.github.io/morse/`) en Chrome del móvil.
-3. Menú ⋮ → **Añadir a pantalla de inicio / Instalar aplicación**.
-
-Después funciona sin conexión.
-
-## Recordatorio diario (notificaciones)
-
-Cada día a las 8:15 (hora de España) una tarea de GitHub Actions
-(`.github/workflows/recordatorio.yml`) envía una notificación push al móvil.
-Hay que configurarlo una sola vez:
-
-1. **Clave privada.** En GitHub: *Settings → Secrets and variables → Actions →
-   New repository secret*. Nombre `VAPID_PRIVATE_KEY`, valor: la clave privada que
-   corresponde a `VAPID_PUBLIC_KEY` de `js/app.js`. No la subas nunca al repositorio.
-2. **Activar en el móvil.** Abre la app instalada → *Ajustes → Recordatorio diario →
-   Activar recordatorio*, acepta el permiso y pulsa *Copiar código*.
-3. **Suscripción.** Crea otro secreto llamado `PUSH_SUBSCRIPTION` y pega el código.
-   Para varios dispositivos, pon los códigos en una lista: `[{…}, {…}]`.
-4. **Probar.** En la pestaña *Actions → Recordatorio diario → Run workflow* se envía
-   un aviso al momento.
-
-Notas:
-- GitHub solo trabaja en UTC; hay dos ejecuciones (horario de verano e invierno) y el
-  script solo envía en la que cae a las 8:15 en `Europe/Madrid`. Para cambiar la hora,
-  edita los `cron` y `REMINDER_HOUR` del workflow.
-- GitHub puede retrasar unos minutos las tareas programadas y las desactiva si el
-  repositorio pasa 60 días sin actividad; se reactivan desde la pestaña *Actions*.
-- Si desinstalas la app o borras sus datos, la suscripción caduca: actívala de nuevo y
-  actualiza `PUSH_SUBSCRIPTION`. En iPhone hace falta iOS 16.4+ y la app instalada.
+y abrir <http://localhost:8080>. También se puede publicar con GitHub Pages e instalar
+desde Chrome (menú ⋮ → *Instalar aplicación*); funciona sin conexión, pero sin
+recordatorio diario.
 
 ## Desarrollo
 
@@ -90,8 +98,11 @@ css/styles.css        Estilos (modo claro y oscuro)
 js/morse.js           Tabla Morse, codificación, temporización, audio y manipulador
 js/course.js          Estructura del curso y generador de ejercicios
 js/app.js             Interfaz
-sw.js                 Caché sin conexión y notificaciones
-scripts/              Envío del recordatorio diario
+js/reminder.js        Cálculo de los avisos del recordatorio diario
+js/native.js          Puente con la app Android (notificaciones, linterna, botón atrás)
+sw.js                 Caché sin conexión de la versión web
+scripts/build-web.mjs Copia la web a www/ para Capacitor
+android/              Proyecto Android de Capacitor
 test/                 Pruebas (node --test)
 ```
 
@@ -100,4 +111,5 @@ npm test
 ```
 
 Para añadir contenido al curso, edita la constante `DEF` (y `MEANINGS`) en `js/course.js`.
-Al publicar cambios, sube `VERSION` en `sw.js` para que los móviles descarguen la versión nueva.
+Al publicar cambios en la web, sube `VERSION` en `sw.js` para que los móviles descarguen la
+versión nueva. En la app Android basta con compilar otra APK.

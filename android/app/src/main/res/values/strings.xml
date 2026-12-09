@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Morse</string>
+    <string name="title_activity_main">Morse</string>
+    <string name="package_name">io.github.marcosarguellesrivera.morse</string>
+    <string name="custom_url_scheme">io.github.marcosarguellesrivera.morse</string>
+</resources>

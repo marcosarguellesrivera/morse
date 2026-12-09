@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.marcosarguellesrivera.morse",
+  "appName": "Morse",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0e1013"
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css", "style": "DARK" },
+    "LocalNotifications": { "smallIcon": "ic_stat_morse", "iconColor": "#1fd2e3" }
+  }
+}

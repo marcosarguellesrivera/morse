@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Punto y raya del logo (icons/icon.svg), dentro de la zona segura del icono adaptable. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <path android:fillColor="#1FD2E3" android:pathData="M116,256a44,44 0 1,0 88,0a44,44 0 1,0 -88,0z" />
+    <path android:fillColor="#1FD2E3" android:pathData="M280,212h72a44,44 0 0,1 0,88h-72a44,44 0 0,1 0,-88z" />
+</vector>

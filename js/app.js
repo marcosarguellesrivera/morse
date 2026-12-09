@@ -2,10 +2,11 @@
 (function () {
   'use strict';
 
-  const { Morse, Course } = window;
+  const { Morse, Course, Reminder, NativeApp } = window;
   const COURSE = Course.build();
   const player = new Morse.Player();
-  const torch = new Morse.Torch();
+  // En la app Android la linterna va por un plugin nativo, sin abrir la cámara.
+  const torch = NativeApp ? NativeApp.torch() : new Morse.Torch();
 
   // ------------------------------------------------------------ Estado
 
@@ -13,7 +14,9 @@
     v: 3, wpm: 18, eff: 10, freq: 700, volume: 0.85, wave: 'clear', sendWpm: 12,
     vibrate: false, unlockAll: false, theme: 'midnight', modeFilter: 'both',
     // Salidas activas al reproducir: sonido, vibración, destello de pantalla y linterna.
-    out: { sound: true, vibrate: false, flash: false, torch: false }
+    out: { sound: true, vibrate: false, flash: false, torch: false },
+    // Recordatorio diario (solo en la app Android).
+    reminder: { on: false, hour: 8, minute: 15 }
   };
   const STORE_KEY = 'morse-completo.v1';
 
@@ -23,6 +26,7 @@
     const saved = raw.settings || {};
     const settings = Object.assign({}, DEFAULTS, saved);
     settings.out = Object.assign({}, DEFAULTS.out, saved.out, { torch: false });
+    settings.reminder = Object.assign({}, DEFAULTS.reminder, saved.reminder);
     // Los ajustes de la primera versión tenían un tono más bajo y suave.
     if (raw.settings && !saved.v) {
       settings.v = DEFAULTS.v;
@@ -154,9 +158,10 @@
         toast('Linterna activada');
       }, (err) => {
         btn.classList.remove('busy');
-        toast(err && err.name === 'NotAllowedError'
-          ? 'Permite el acceso a la cámara para usar la linterna.'
-          : 'Este dispositivo o navegador no permite controlar la linterna. Prueba con Chrome en Android.');
+        toast(NativeApp ? 'Este móvil no tiene linterna o no deja controlarla.'
+          : err && err.name === 'NotAllowedError'
+            ? 'Permite el acceso a la cámara para usar la linterna.'
+            : 'Este dispositivo o navegador no permite controlar la linterna. Prueba con Chrome en Android.');
       });
       return;
     }
@@ -247,6 +252,7 @@
     st.last = t;
     store.streak = st;
     save();
+    scheduleReminder();
   }
 
   // ------------------------------------------------------------ Navegación
@@ -1139,68 +1145,71 @@
 
   // ------------------------------------------------------------ Recordatorio
 
-  // Clave pública para las notificaciones push. La privada solo está en los
-  // secretos del repositorio, que usa la tarea diaria de GitHub Actions.
-  const VAPID_PUBLIC_KEY = 'BG0HmX_4yGLipxAvZ24f9FSfF5na9B0rmrkHRXEZzO-pbLfdPXZhza6zYhBwj_-RR9YVmBhSv47MwVfaws83Q5E';
-
-  function keyBytes(b64) {
-    const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64.length % 4)) % 4));
-    return Uint8Array.from(s, (c) => c.charCodeAt(0));
+  // Deja programados en el móvil los avisos de los próximos días. Se llama al
+  // abrir la app, al volver a ella y al terminar una sesión, para que no avise
+  // el día que ya has practicado.
+  function scheduleReminder() {
+    if (!NativeApp) return Promise.resolve();
+    const R = S.reminder;
+    const ids = Reminder.ids();
+    if (!R.on) return NativeApp.reminder.cancel(ids).catch(() => {});
+    const plan = Reminder.plan({
+      hour: R.hour, minute: R.minute,
+      doneToday: !!store.streak && store.streak.last === dayKey(),
+      streak: dayStreak()
+    });
+    return NativeApp.reminder.schedule(plan, ids).catch(() => {});
   }
 
   function reminderCard() {
     const body = h('div', {});
     const card = h('section', { class: 'card' }, h('h2', {}, 'Recordatorio diario'), body);
-    const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-    if (!supported) {
-      body.append(h('p', { class: 'muted small' }, 'Este navegador no admite notificaciones. En iPhone, instala primero la app en la pantalla de inicio y ábrela desde ahí.'));
+    if (!NativeApp) {
+      body.append(h('p', { class: 'muted small' }, 'El recordatorio diario está en la app de Android.'));
       return card;
     }
-    const regReady = () => navigator.serviceWorker.ready;
-    const off = () => body.replaceChildren(
-      h('p', { class: 'muted small' }, 'Recibe cada mañana a las 8:15 un aviso para hacer tu lección.'),
-      h('button', { class: 'btn primary', onclick: enable }, 'Activar recordatorio'));
-    const on = (sub) => {
-      const code = h('textarea', { class: 'answer-input code', rows: 5, readonly: true, value: JSON.stringify(sub) });
-      body.replaceChildren(
-        h('p', { class: 'small' }, '✔ Notificaciones activadas en este dispositivo.'),
-        h('p', { class: 'muted small' }, 'Para que lleguen cada día, copia este código y guárdalo en GitHub como secreto ',
-          h('strong', {}, 'PUSH_SUBSCRIPTION'), ' (solo hace falta una vez por dispositivo):'),
-        code,
-        h('div', { class: 'row' },
-          h('button', {
-            class: 'btn', onclick: (e) => {
-              const btn = e.currentTarget;
-              code.select();
-              (navigator.clipboard ? navigator.clipboard.writeText(code.value) : Promise.reject())
-                .then(() => { btn.textContent = '✔ Copiado'; }, () => toast('Mantén pulsado el código para copiarlo.'));
-            }
-          }, 'Copiar código'),
-          h('button', {
-            class: 'btn ghost', onclick: () => regReady().then((reg) => reg.showNotification('Código Morse', {
-              body: 'Así se verá el recordatorio de cada día.', icon: 'icons/icon-192.png', badge: 'icons/badge.png', tag: 'prueba'
-            }))
-          }, 'Probar aviso')),
-        h('button', {
-          class: 'btn danger', onclick: () => regReady()
-            .then((reg) => reg.pushManager.getSubscription())
-            .then((s) => s && s.unsubscribe())
-            .then(off)
-        }, 'Desactivar'));
-    };
-    const enable = () => {
-      Notification.requestPermission().then((perm) => {
-        if (perm !== 'granted') {
-          toast('Sin permiso no se pueden mostrar avisos. Actívalo en los ajustes del navegador.');
-          return;
+    const R = S.reminder;
+    const draw = () => {
+      const time = h('input', {
+        type: 'time', class: 'answer-input', value: Reminder.timeText(R.hour, R.minute),
+        onchange: (e) => {
+          const t = Reminder.parseTime(e.target.value);
+          if (!t) return;
+          Object.assign(R, t);
+          save();
+          scheduleReminder().then(() => toast(`Recordatorio a las ${Reminder.timeText(R.hour, R.minute)}`));
         }
-        return regReady()
-          .then((reg) => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }))
-          .then(on);
-      }).catch(() => toast('No se pudo activar el recordatorio. Comprueba que la app está instalada y tienes conexión.'));
+      });
+      body.replaceChildren(
+        h('p', { class: 'muted small' }, R.on
+          ? 'Cada día te avisa a esta hora, salvo si ya has practicado. Funciona sin conexión.'
+          : 'Un aviso cada día para hacer tu lección. Funciona sin conexión.'),
+        h('label', { class: 'field' }, 'Hora', time),
+        h('div', { class: 'row' },
+          R.on
+            ? h('button', { class: 'btn danger', onclick: () => setOn(false) }, 'Desactivar')
+            : h('button', { class: 'btn primary', onclick: () => setOn(true) }, 'Activar recordatorio'),
+          h('button', {
+            class: 'btn ghost', onclick: () => ensurePermission()
+              .then((ok) => ok && NativeApp.reminder.test().then(() => toast('El aviso llegará en unos segundos.')))
+          }, 'Probar aviso')));
     };
-    body.append(h('p', { class: 'muted small' }, 'Comprobando…'));
-    regReady().then((reg) => reg.pushManager.getSubscription()).then((sub) => (sub ? on(sub) : off()), off);
+    const ensurePermission = () => NativeApp.reminder.permission()
+      .then((p) => (p === 'granted' ? p : NativeApp.reminder.requestPermission()))
+      .then((p) => {
+        if (p !== 'granted') toast('Sin permiso no hay avisos. Actívalo en Ajustes del móvil → Apps → Morse → Notificaciones.');
+        return p === 'granted';
+      }, () => false);
+    const setOn = (on) => (on ? ensurePermission() : Promise.resolve(true)).then((ok) => {
+      if (!ok) return;
+      R.on = on;
+      save();
+      return scheduleReminder().then(() => {
+        toast(on ? `Recordatorio activado a las ${Reminder.timeText(R.hour, R.minute)}` : 'Recordatorio desactivado');
+        draw();
+      });
+    });
+    draw();
     return card;
   }
 
@@ -1254,7 +1263,9 @@
         h('h2', {}, 'Salidas'),
         h('p', { class: 'muted small' }, 'Cómo se transmite el Morse. También puedes cambiarlas durante una lección con los botones de arriba.'),
         outputsBar(),
-        h('p', { class: 'muted small' }, '🔊 sonido · 📳 vibración · ⚡ destello de pantalla · 🔦 linterna (pide permiso de cámara; solo en Android)')),
+        h('p', { class: 'muted small' }, NativeApp
+          ? '🔊 sonido · 📳 vibración · ⚡ destello de pantalla · 🔦 linterna'
+          : '🔊 sonido · 📳 vibración · ⚡ destello de pantalla · 🔦 linterna (pide permiso de cámara; solo en Android)')),
       h('section', { class: 'card' },
         h('h2', {}, 'Envío'),
         slider('sendWpm', 'Velocidad de envío inicial', 4, 40, 1, (v) => `${v} ppm`),
@@ -1287,7 +1298,22 @@
     }
   });
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  if (NativeApp) {
+    // La APK ya lleva todos los archivos: no hace falta service worker.
+    scheduleReminder();
+    NativeApp.onResume(() => {
+      scheduleReminder();
+      // Al volver otro día, que la racha y el progreso estén al día.
+      if (state.route === 'course') render();
+    });
+    // Atrás: cierra la hoja abierta, sale de la lección o vuelve a Lecciones.
+    NativeApp.onBack(() => {
+      const sheet = document.querySelector('.sheet-back');
+      if (sheet) sheet.remove();
+      else if (state.route !== 'course') go('course');
+      else NativeApp.exit();
+    });
+  } else if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 })();

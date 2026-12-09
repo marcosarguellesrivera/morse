@@ -1,0 +1,60 @@
+name: APK
+
+# Se lanza a mano desde la pestaña Actions. Compila la app Android y la
+# publica como release para descargarla desde el móvil.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test
+      - run: npm run sync
+
+      - name: Clave de firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/morse.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/morse.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin el secreto ANDROID_KEYSTORE_BASE64 la APK se firma con una clave de depuración y no se podrá instalar encima de otra versión."
+          fi
+
+      - name: Compilar
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/morse-1.0.${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: morse-apk
+          path: morse-*.apk
+
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" morse-*.apk \
+            --title "Morse 1.0.${{ github.run_number }}" \
+            --notes "APK para Android. Descárgala desde el móvil e instálala encima de la anterior."
