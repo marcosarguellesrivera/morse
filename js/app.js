@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const { Morse, Course, Reminder, NativeApp } = window;
+  const { Morse, Course, Reminder, Backup, NativeApp } = window;
   const COURSE = Course.build();
   const player = new Morse.Player();
   // En la app Android la linterna va por un plugin nativo, sin abrir la cámara.
@@ -914,7 +914,7 @@
           class: state.practiceTab === id ? 'active' : '',
           onclick: () => { state.practiceTab = id; render(); }
         }, t)));
-    view.append(h('div', { class: 'title-row' }, h('h1', {}, 'Práctica'), outputsBar()), tabs);
+    view.append(h('div', { class: 'page-outputs' }, outputsBar()), tabs);
     const card = h('section', { class: 'card' });
     view.append(card);
     ({ receive: practiceReceive, groups: practiceGroups, send: practiceSend })[state.practiceTab](card);
@@ -1019,12 +1019,12 @@
       sourceSelect(() => {}),
       h('label', { class: 'field' }, 'Número de grupos',
         h('input', { type: 'number', min: 1, max: 20, value: state.groupCount, onchange: (e) => { state.groupCount = Math.max(1, Math.min(20, +e.target.value || 5)); } })),
+      h('button', { class: 'btn primary block', onclick: generate }, 'Nuevos grupos'),
       h('div', { class: 'row' },
-        h('button', { class: 'btn primary', onclick: generate }, 'Nuevos grupos'),
         h('button', { class: 'btn', onclick: () => text && playMorse(Morse.encode(text)) }, 'Repetir'),
         h('button', { class: 'btn ghost', onclick: () => player.stop() }, 'Parar')),
       input,
-      h('button', { class: 'btn primary', onclick: check }, 'Corregir'),
+      h('button', { class: 'btn primary block', onclick: check }, 'Corregir'),
       out);
   }
 
@@ -1093,7 +1093,6 @@
   function renderUtils() {
     state.utilTab = state.utilTab || 'translator';
     view.append(
-      h('h1', {}, 'Utilidades'),
       h('div', { class: 'tabs' }, [['translator', 'Traductor'], ['table', 'Tabla']].map(([id, t]) =>
         h('button', {
           class: state.utilTab === id ? 'active' : '',
@@ -1114,7 +1113,8 @@
     for (const [title, chars] of groups) {
       view.append(h('section', { class: 'card' },
         h('h2', {}, title),
-        h('div', { class: 'grid' }, chars.map((c) => {
+        // Las letras caben de tres en tres; el resto, con códigos más largos, de dos en dos.
+        h('div', { class: title === 'Letras' ? 'grid' : 'grid two' }, chars.map((c) => {
           const m = Morse.encode(c);
           return h('button', {
             class: 'cell', title: Course.MEANINGS[c] || '',
@@ -1211,6 +1211,96 @@
     return card;
   }
 
+  // ------------------------------------------------------------ Copia de seguridad
+
+  function backupCard() {
+    const body = h('div', {});
+    const card = h('section', { class: 'card' }, h('h2', {}, 'Copia de seguridad'), body);
+
+    const copyText = (area, done) => {
+      area.select();
+      const ok = () => { toast(done); };
+      const fail = () => toast('Mantén pulsado el código y elige Copiar.');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(area.value).then(ok, fail);
+      else if (document.execCommand && document.execCommand('copy')) ok();
+      else fail();
+    };
+
+    const exportView = () => {
+      const code = Backup.encode(store);
+      const area = h('textarea', { class: 'answer-input code', rows: 4, readonly: true, value: code });
+      body.replaceChildren(
+        h('p', { class: 'muted small' }, 'Copia este código y pégalo en ', h('strong', {}, 'Importar'),
+          ' en la otra app (por ejemplo, de la web a la app Android).'),
+        area,
+        h('button', { class: 'btn primary block', onclick: () => copyText(area, 'Código copiado') }, 'Copiar código'),
+        !NativeApp && h('button', {
+          class: 'btn block', onclick: () => {
+            const a = h('a', {
+              href: URL.createObjectURL(new Blob([Backup.toJSON(store)], { type: 'application/json' })),
+              download: `morse-progreso-${dayKey()}.json`
+            });
+            document.body.append(a);
+            a.click();
+            a.remove();
+          }
+        }, 'Descargar archivo'),
+        h('button', { class: 'btn ghost block', onclick: start }, 'Volver'));
+      copyText(area, 'Código copiado');
+    };
+
+    const apply = (text) => {
+      let data;
+      try { data = Backup.decode(text); } catch (e) { toast(e.message); return; }
+      const sum = Backup.summary(data, (v) => v >= Course.PASS);
+      const when = data.exported ? ` del ${new Date(data.exported).toLocaleDateString('es-ES')}` : '';
+      if (!confirm(`La copia${when} tiene ${sum.sessions} sesiones (${sum.passed} superadas) y una racha de ${sum.streak} días.
+
+` +
+        'Se combinará con lo que ya tienes: de cada sesión se queda la mejor nota. ¿Importar?')) return;
+      const merged = Backup.merge(store, data);
+      // S apunta a store.settings: se cambia su contenido sin sustituir el objeto.
+      for (const k of Object.keys(S)) delete S[k];
+      Object.assign(S, DEFAULTS, merged.settings);
+      S.out = Object.assign({}, DEFAULTS.out, merged.settings.out, { torch: false });
+      S.reminder = Object.assign({}, DEFAULTS.reminder, merged.settings.reminder);
+      store.progress = merged.progress;
+      store.streak = merged.streak;
+      save();
+      applyTheme();
+      scheduleReminder();
+      state.sel = undefined;
+      render();
+      toast('Progreso importado');
+    };
+
+    const importView = () => {
+      const area = h('textarea', { class: 'answer-input code', rows: 4, placeholder: 'Pega aquí el código' });
+      const file = h('input', {
+        type: 'file', accept: '.json,.txt,application/json,text/plain', class: 'hidden',
+        onchange: () => { const f = file.files[0]; if (f) f.text().then(apply); }
+      });
+      body.replaceChildren(
+        h('p', { class: 'muted small' }, 'Pega el código que copiaste en la otra app o elige el archivo descargado.'),
+        area,
+        h('button', { class: 'btn primary block', onclick: () => apply(area.value) }, 'Importar código'),
+        file,
+        h('button', { class: 'btn block', onclick: () => file.click() }, 'Elegir archivo'),
+        h('button', { class: 'btn ghost block', onclick: start }, 'Volver'));
+      area.focus();
+    };
+
+    function start() {
+      body.replaceChildren(
+        h('p', { class: 'muted small' }, 'Pasa tu progreso, racha y ajustes entre la web y la app Android, o guárdalo por si cambias de móvil.'),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: exportView }, 'Exportar'),
+          h('button', { class: 'btn', onclick: importView }, 'Importar')));
+    }
+    start();
+    return card;
+  }
+
   function renderSettings() {
     const refs = {};
     const sync = () => {
@@ -1243,7 +1333,6 @@
         onchange: (e) => { S[key] = e.target.value; save(); if (after) after(); }
       }, opts.map(([v, t]) => h('option', { value: v, selected: S[key] === v }, t))));
     view.append(
-      h('h1', {}, 'Ajustes'),
       h('section', { class: 'card' },
         h('h2', {}, 'Apariencia'),
         choice('theme', 'Tema', [['midnight', 'Medianoche'], ['slate', 'Pizarra']], applyTheme)),
@@ -1269,6 +1358,7 @@
         slider('sendWpm', 'Velocidad de envío inicial', 4, 40, 1, (v) => `${v} ppm`),
         h('p', { class: 'muted small' }, 'Punto de partida para distinguir puntos de rayas. Después la app se adapta sola a tu forma de manipular.')),
       reminderCard(),
+      backupCard(),
       h('section', { class: 'card' },
         h('h2', {}, 'Curso'),
         toggle('vibrate', 'Vibrar al responder', 'Una vibración corta al acertar y tres al fallar.'),

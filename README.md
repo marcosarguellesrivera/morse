@@ -68,6 +68,13 @@ Deja programados los avisos de los próximos 30 días y los renueva cada vez que
 la app. Si ese día ya has practicado, no avisa; si tienes racha, te la recuerda. Si
 pasas más de 30 días sin abrirla, los avisos se acaban hasta que vuelvas a entrar.
 
+### Pasar el progreso de la web a la app
+
+En la web: *Ajustes → Copia de seguridad → Exportar* (copia un código o descarga un
+archivo). En la app: *Ajustes → Copia de seguridad → Importar* y pega el código o elige
+el archivo. Se combina con lo que ya hubiera: de cada sesión se queda la mejor nota, las
+rachas se unen si se tocan, y el recordatorio y las salidas del móvil no cambian.
+
 ### Compilarla en local
 
 Hace falta JDK 21 y el Android SDK:
@@ -99,6 +106,7 @@ js/morse.js           Tabla Morse, codificación, temporización, audio y manipu
 js/course.js          Estructura del curso y generador de ejercicios
 js/app.js             Interfaz
 js/reminder.js        Cálculo de los avisos del recordatorio diario
+js/backup.js          Exportar e importar el progreso
 js/native.js          Puente con la app Android (notificaciones, linterna, botón atrás)
 sw.js                 Caché sin conexión de la versión web
 scripts/build-web.mjs Copia la web a www/ para Capacitor

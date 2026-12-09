@@ -92,7 +92,7 @@ p { margin: 6px 0; }
 .view {
   max-width: 640px;
   margin: 0 auto;
-  padding: 16px 16px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom));
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom));
 }
 
 /* Navegación inferior */
@@ -153,6 +153,8 @@ body.in-lesson .view { padding-bottom: 24px; }
 .row.wrap > .btn { flex: 1 1 auto; }
 .row.between { justify-content: space-between; margin: 0; }
 .row > .btn { flex: 1; }
+.page-outputs { margin-bottom: 12px; }
+.btn.block { display: flex; width: 100%; margin: 10px 0; }
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 
 /* Salidas: sonido, vibración, pantalla, linterna */
@@ -311,6 +313,7 @@ textarea.answer-input { text-align: left; font-size: 1.1rem; resize: vertical; d
 
 /* Tabla */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cell {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 10px 6px; border: 2px solid var(--line); border-radius: 14px;
@@ -319,6 +322,13 @@ textarea.answer-input { text-align: left; font-size: 1.1rem; resize: vertical; d
 .cell.playing { border-color: var(--accent); }
 .cell-char { font-size: 1.4rem; font-weight: 800; }
 .cell .pattern { justify-content: center; color: var(--accent); }
+/* Puntos y rayas más finos en la tabla para que los códigos largos (Ñ, SOS)
+   quepan en la celda incluso en móviles estrechos. */
+.cell .pattern { gap: 3px; flex-wrap: nowrap; }
+.cell .pattern .dot { width: 6px; height: 6px; }
+.cell .pattern .dash { width: 15px; height: 6px; border-radius: 3px; }
+.grid.two .cell .pattern .dot { width: 7px; height: 7px; }
+.grid.two .cell .pattern .dash { width: 20px; height: 7px; border-radius: 4px; }
 .glossary { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0; }
 .glossary dt { font-family: ui-monospace, monospace; }
 .glossary dd { margin: 0; color: var(--muted); }
@@ -460,7 +470,7 @@ body.in-lesson .view { max-width: none; padding: 0; }
 /* ------------------------------------------------------- Pantalla Lecciones */
 .home-head {
   display: grid; grid-template-columns: 64px 1fr 64px; align-items: center;
-  margin: -16px -16px 0; padding: calc(12px + env(safe-area-inset-top)) 16px 14px;
+  margin: -16px -16px 0; padding: 12px 16px 14px;
 }
 .circle-btn {
   width: 58px; height: 58px; border-radius: 50%;
@@ -528,7 +538,7 @@ body.in-lesson .view { max-width: none; padding: 0; }
    selector de modo va a su lado, a la misma altura. */
 .sec-head {
   display: flex; align-items: center; gap: 12px;
-  min-height: calc(4.8rem + 26px + env(safe-area-inset-top));
+  min-height: calc(4.8rem + 26px);
   border-bottom: 1px solid var(--line); margin-bottom: 16px;
 }
 .sec-head .circle-btn { flex: none; }
@@ -616,4 +626,4 @@ body.in-lesson .view { max-width: none; padding: 0; }
 .result-actions .answer { min-height: clamp(56px, 10vh, 84px); }
 .result-screen .result-body { min-height: 0; overflow-y: auto; gap: clamp(10px, 2.5vh, 24px); }
 .ring-wrap { width: clamp(160px, 30vh, 250px); height: clamp(160px, 30vh, 250px); }
-textarea.code { font-family: ui-monospace, monospace; font-size: .75rem; text-transform: none; word-break: break-all; }
+textarea.code { max-width: none; font-family: ui-monospace, monospace; font-size: .75rem; text-transform: none; word-break: break-all; }

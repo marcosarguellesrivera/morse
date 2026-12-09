@@ -1,8 +1,8 @@
 // Caché para uso sin conexión. Cambia VERSION al publicar cambios.
-const VERSION = 'morse-v12';
+const VERSION = 'morse-v13';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
-  'js/morse.js', 'js/course.js', 'js/reminder.js', 'js/native.js', 'js/app.js',
+  'js/morse.js', 'js/course.js', 'js/reminder.js', 'js/backup.js', 'js/native.js', 'js/app.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
 
