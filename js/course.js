@@ -179,6 +179,7 @@
       }
       sections.push(section);
     });
+    for (const s of sections) s.items = s.subs.flatMap((x) => x.items);
     lessons.forEach((l, i) => { l.index = i; });
     return { sections, lessons, items: ITEMS };
   }

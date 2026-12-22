@@ -377,6 +377,19 @@
       return { dot: mean(dots), dash: mean(dashes), threshold: Math.sqrt(v[best.i - 1] * v[best.i]) };
     }
 
+    // Pulsación de la que ya se sabe qué era: ajusta el ritmo sin adivinar.
+    learn(ms, el) {
+      this.history.push(ms);
+      if (this.history.length > 16) this.history.shift();
+      const split = this._split();
+      if (split) {
+        this.dot = split.dot;
+        this.dash = split.dash;
+      } else {
+        this.dot += 0.5 * ((el === '.' ? ms : ms / 3) - this.dot);
+      }
+    }
+
     classify(ms) {
       const th = this.threshold;
       const el = ms < th ? '.' : '-';

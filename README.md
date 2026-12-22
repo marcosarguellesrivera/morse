@@ -22,6 +22,10 @@ Todas las sesiones se hacen en dos modos que avanzan por separado:
   espaciadora). Cada pulso se dibuja mientras lo mantienes (crece y pasa a raya al
   superar el umbral); la app aprende tu velocidad y comprueba cada punto y raya al momento.
 
+La primera vez que haces una lección, en cualquiera de los dos modos, se presentan antes los
+caracteres nuevos. En la lección 1 se explica además qué es un punto y qué es una raya, y en
+Envío puedes probarlos sin que cuente.
+
 Una sesión se supera con un 80 % de aciertos (sesiones de 20, 25 y 15 preguntas). La
 pantalla de Lecciones muestra el progreso de recepción, desafíos y envío y la racha de días.
 
@@ -40,7 +44,7 @@ de cámara y necesita HTTPS); Safari en iPhone no permite ninguna de las dos.
   (estilo método Koch) y envío libre con decodificación en tiempo real.
 - **Traductor** texto ↔ Morse, con reproducción por sonido, luz (pantalla) o vibración.
 - **Tabla** de referencia con todos los caracteres, prosignos, códigos Q y abreviaturas.
-- **Ajustes**: temas Medianoche, Pizarra y Claro; timbre nítido o suave, velocidad de
+- **Ajustes**: temas Medianoche y Pizarra; timbre nítido o suave, velocidad de
   caracteres y velocidad efectiva (espaciado Farnsworth), tono, volumen, velocidad de envío
   y opción de desbloquear todo.
 
@@ -69,7 +73,7 @@ firma con una clave de depuración distinta en cada compilación.
 
 ### Recordatorio diario
 
-En la app: *Ajustes → Recordatorio diario → Activar recordatorio* y elige la hora.
+En la app: *Ajustes → Recordatorio diario → Avisarme cada día* y elige la hora.
 Deja programados los avisos de los próximos 30 días y los renueva cada vez que abres
 la app. Si ese día ya has practicado, no avisa; si tienes racha, te la recuerda. Si
 pasas más de 30 días sin abrirla, los avisos se acaban hasta que vuelvas a entrar.
@@ -107,7 +111,7 @@ recordatorio diario.
 
 ```
 index.html            Estructura y navegación
-css/styles.css        Estilos (modo claro y oscuro)
+css/styles.css        Estilos y temas
 js/morse.js           Tabla Morse, codificación, temporización, audio y manipulador
 js/course.js          Estructura del curso y generador de ejercicios
 js/app.js             Interfaz
@@ -128,3 +132,7 @@ npm test
 Para añadir contenido al curso, edita la constante `DEF` (y `MEANINGS`) en `js/course.js`.
 Al publicar cambios en la web, sube `VERSION` en `sw.js` para que los móviles descarguen la
 versión nueva. En la app Android basta con compilar otra APK.
+
+## Licencia
+
+[MIT](LICENSE).

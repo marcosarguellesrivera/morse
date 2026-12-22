@@ -2,6 +2,7 @@
   "name": "codigo-morse-completo",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Aplicación web para aprender código Morse paso a paso",
   "scripts": {
     "start": "python3 -m http.server 8080",

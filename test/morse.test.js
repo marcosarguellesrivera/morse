@@ -97,6 +97,9 @@ test('estructura del curso', () => {
     'Caracteres', 'Palabras, frases y oraciones', 'Prosignos', 'Códigos Q', 'Abreviaturas',
     'Conceptos básicos del QSO en CW'
   ]);
+  // Práctica usa los elementos de cada sección y, sin progreso, las primeras letras.
+  for (const s of c.sections) assert.ok(s.items.length >= 6, s.title);
+  assert.deepStrictEqual(c.sections[0].items.slice(0, 4).map((i) => i.text), ['E', 'T', 'A', 'N']);
   const ids = new Set(c.lessons.map((l) => l.id));
   assert.strictEqual(ids.size, c.lessons.length);
   // Alfabeto: 31 sesiones, 6 desafíos; tras el Desafío 3 viene la Lección 8 (L & F).
@@ -164,6 +167,16 @@ test('al final de la sesión ha salido cada letra las mismas veces', () => {
   Course.deck(c.lessons[3].items, 25, Math.random).forEach((i) => { counts[i.text] = (counts[i.text] || 0) + 1; });
   const v = Object.values(counts);
   assert.ok(Math.max(...v) - Math.min(...v) <= 1);
+});
+
+test('el ritmo aprendido de un toque lento lo da por punto después', () => {
+  for (const [dot, dash] of [[80, 350], [160, 450], [225, 500], [270, 600]]) {
+    const t = new Morse.AdaptiveTimer(100);
+    t.learn(dot, '.');
+    t.learn(dash, '-');
+    assert.strictEqual(t.classify(dot), '.', `punto de ${dot}`);
+    assert.strictEqual(t.classify(dash), '-', `raya de ${dash}`);
+  }
 });
 
 test('comparación de respuestas escritas', () => {
