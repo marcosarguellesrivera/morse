@@ -166,10 +166,10 @@
         };
         sub.groups.forEach((g, gi) => {
           const newItems = g.map(item);
+          // Lo ya visto en la subsección, para mezclar algo de ello con lo nuevo.
+          const previous = s.items.slice();
           s.items.push(...newItems);
-          // Con un solo carácter nuevo se practica junto al anterior.
-          const choices = newItems.length > 1 ? newItems : s.items.slice(-2);
-          add('learn', { newItems, items: choices, subtitle: newItems.map((i) => i.text).join(' & ') });
+          add('learn', { newItems, previous, items: newItems, subtitle: newItems.map((i) => i.text).join(' & ') });
           if (gi > 0) add('review', { items: s.items.slice() });
           const last = gi === sub.groups.length - 1;
           if (challengeAfter(gi + 1, last)) add('challenge', { items: s.items.slice() });
@@ -210,18 +210,25 @@
     return best;
   }
 
-  // Orden de preguntas de una sesión: cada elemento sale el mismo número de
-  // veces (si no cuadra, como mucho una más), barajado al azar y sin que
-  // ninguno salga más de MAX_RUN veces seguidas.
-  function deck(pool, total, rng) {
-    const base = [];
-    for (let i = 0; i < total; i++) base.push(pool[i % pool.length]);
-    // El reparto del sobrante se hace al azar, no siempre a los primeros.
-    const extra = total % pool.length;
-    if (extra) {
-      const lucky = shuffle(pool, rng).slice(0, extra);
-      base.splice(total - extra, extra, ...lucky);
-    }
+  // Reparte las preguntas según el peso de cada elemento. Con pesos iguales sale
+  // el mismo número de veces (si no cuadra, como mucho una más, al azar).
+  function share(pool, total, rng, weightOf) {
+    const sum = pool.reduce((a, p) => a + weightOf(p), 0);
+    const rows = shuffle(pool, rng).map((p) => {
+      const exact = (total * weightOf(p)) / sum;
+      const n = Math.floor(exact + 1e-9);
+      return { p, n, rest: exact - n };
+    });
+    const left = total - rows.reduce((a, r) => a + r.n, 0);
+    // El orden ya es aleatorio: los empates se resuelven al azar.
+    rows.slice().sort((a, b) => b.rest - a.rest).slice(0, left).forEach((r) => { r.n++; });
+    return rows.flatMap((r) => Array(r.n).fill(r.p));
+  }
+
+  // Orden de preguntas de una sesión: reparto por pesos (iguales si no se
+  // indican), barajado al azar y sin que ninguno salga más de MAX_RUN veces seguidas.
+  function deck(pool, total, rng, weightOf) {
+    const base = share(pool, total, rng, weightOf || (() => 1));
     let seq = shuffle(base, rng);
     for (let tries = 0; pool.length > 1 && longestRun(seq) > MAX_RUN && tries < 1000; tries++) {
       seq = shuffle(base, rng);
@@ -229,13 +236,35 @@
     return seq;
   }
 
-  // Devuelve una función que genera la siguiente pregunta de la sesión.
-  function questions(lesson, rng) {
+  // Elementos anteriores que se mezclan en una lección: los que más cuestan o,
+  // si no hay fallos, al azar. Con textos largos solo uno, por espacio.
+  function mixed(lesson, rng, weigh) {
+    const max = lesson.newItems.some((i) => i.text.length > 4) ? 1 : 2;
+    return shuffle(lesson.previous, rng)
+      .sort((a, b) => weigh(b) - weigh(a))
+      .slice(0, Math.min(max, MAX_OPTIONS - lesson.newItems.length));
+  }
+
+  // Devuelve una función que genera la siguiente pregunta de la sesión. `weigh`
+  // dice cuánto cuesta cada elemento (0 a 1): en los repasos sale hasta el
+  // triple. Los desafíos reparten siempre por igual.
+  function questions(lesson, rng, weigh) {
     rng = rng || Math.random;
-    const pool = lesson.items;
+    weigh = weigh || (() => 0);
+    let pool = lesson.items;
+    let weightOf = null;
+    if (lesson.type === 'learn') {
+      const old = mixed(lesson, rng, weigh);
+      pool = lesson.items.concat(old);
+      // Cada anterior sale 3 de cada 20 veces; el resto es para lo nuevo.
+      const fresh = (1 - 0.15 * old.length) / lesson.items.length;
+      weightOf = (p) => (old.includes(p) ? 0.15 : fresh);
+    } else if (lesson.type === 'review') {
+      weightOf = (p) => 1 + 2 * weigh(p);
+    }
     let order = [];
     return function next() {
-      if (!order.length) order = deck(pool, lesson.total, rng);
+      if (!order.length) order = deck(pool, lesson.total, rng, weightOf);
       const it = order.shift();
       if (lesson.kb) return { item: it, options: null };
       // Si caben todas, cada opción se queda en su sitio toda la sesión.

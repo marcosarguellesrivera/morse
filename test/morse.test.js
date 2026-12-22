@@ -137,11 +137,13 @@ test('preguntas: opciones correctas y como mucho tres iguales seguidas', () => {
   }
 });
 
-test('en las lecciones las opciones no cambian de sitio', () => {
+test('en las lecciones las opciones no cambian de sitio y lo nuevo va primero', () => {
   const c = Course.build();
   const l = c.lessons.find((x) => x.type === 'learn' && x.subtitle === 'L & F');
   const next = Course.questions(l);
-  for (let i = 0; i < 20; i++) assert.deepStrictEqual(next().options.map((o) => o.text), ['L', 'F']);
+  const first = next().options.map((o) => o.text);
+  assert.deepStrictEqual(first.slice(0, 2), ['L', 'F']);
+  for (let i = 1; i < 20; i++) assert.deepStrictEqual(next().options.map((o) => o.text), first);
 });
 
 test('al final de la sesión ha salido cada letra las mismas veces', () => {

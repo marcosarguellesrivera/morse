@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const { Morse, Course, Reminder, Backup, NativeApp } = window;
+  const { Morse, Course, Reminder, Recall, Backup, NativeApp } = window;
   const COURSE = Course.build();
   const player = new Morse.Player();
   // En la app Android la linterna va por un plugin nativo, sin abrir la cámara.
@@ -38,7 +38,7 @@
       settings.v = DEFAULTS.v;
       if (saved.sendWpm === 8 || saved.sendWpm === undefined) settings.sendWpm = DEFAULTS.sendWpm;
     }
-    return { settings, progress: raw.progress || {}, streak: raw.streak || null };
+    return { settings, progress: raw.progress || {}, streak: raw.streak || null, marks: raw.marks || {}, offers: raw.offers || {} };
   }
 
   const store = load();
@@ -319,6 +319,18 @@
     return icon(MODE_ICON[mode], 'st open');
   }
 
+  // Mejor nota bajo el icono de estado, para ver de un vistazo qué repasar.
+  function modeStatus(lesson, mode, next) {
+    const pct = best(lesson, mode);
+    return [statusIcon(lesson, mode, next), pct !== undefined && h('span', { class: 'lc-pct' }, `${pct} %`)];
+  }
+
+  function modeNote(lesson, mode) {
+    if (done(lesson, mode)) return 'Superada';
+    if (!unlocked(lesson, mode)) return 'Supera antes la anterior';
+    return best(lesson, mode) === undefined ? 'Por hacer' : `Te falta llegar al ${Course.PASS} %`;
+  }
+
   function lessonCard(lesson, nextOf) {
     const selected = state.sel === lesson.id;
     const modes = visibleModes();
@@ -334,15 +346,15 @@
       }
     },
       h('div', { class: 'lc-top' },
-        h('span', { class: 'lc-left' }, modes.includes('receive') && statusIcon(lesson, 'receive', nextOf.receive)),
+        h('span', { class: 'lc-left' }, modes.includes('receive') && modeStatus(lesson, 'receive', nextOf.receive)),
         h('div', { class: 'lc-mid' }, h('div', { class: 'lc-title' }, lesson.title), sub),
-        h('span', { class: 'lc-right' }, modes.includes('send') && statusIcon(lesson, 'send', nextOf.send))),
+        h('span', { class: 'lc-right' }, modes.includes('send') && modeStatus(lesson, 'send', nextOf.send))),
       selected && h('div', { class: 'lc-modes' }, modes.map((m) => {
         const open = unlocked(lesson, m);
         return h('button', {
-          class: 'lc-mode' + (open ? '' : ' locked'), disabled: !open,
+          class: 'lc-mode' + (open ? '' : ' locked') + (nextOf[m] === lesson ? ' next' : ''), disabled: !open,
           onclick: () => startLesson(lesson, m)
-        }, icon(MODE_ICON[m]), MODE_LABEL[m]);
+        }, icon(MODE_ICON[m]), MODE_LABEL[m], h('span', { class: 'lc-note' }, modeNote(lesson, m)));
       })));
   }
 
@@ -351,6 +363,11 @@
     const y = window.scrollY;
     render();
     window.scrollTo(0, y);
+  }
+
+  // Dato de la cabecera: icono y cifra, con su nombre debajo.
+  function stat(ico, cls, value, label) {
+    return h('div', { class: 'stat' }, h('span', { class: 'stat-val' }, icon(ico, cls), value), h('span', { class: 'stat-name' }, label));
   }
 
   function renderCourse() {
@@ -366,6 +383,8 @@
     }
     const streak = dayStreak();
     view.append(
+      // Sección, progreso y racha quedan fijos arriba mientras bajas por las lecciones.
+      h('div', { class: 'home-top' },
       h('header', { class: 'home-head' },
         h('button', { class: 'circle-btn', 'aria-label': 'Todas las secciones', onclick: () => go('sections') }, icon('menu')),
         h('div', { class: 'home-titles' },
@@ -373,11 +392,10 @@
           h('h1', {}, sub.title)),
         h('button', { class: 'circle-btn', 'aria-label': 'Ayuda', onclick: helpSheet }, h('span', { class: 'q' }, '?'))),
       h('div', { class: 'home-stats' },
-        h('span', {}, icon('dish', 'y'), `${count('receive')}/${ls.length}`),
-        h('span', {}, icon('crown', 'y'), `${ch.filter(passed).length}/${ch.length}`),
-        h('span', {}, icon('tower', 'y'), `${count('send')}/${ls.length}`)),
-      h('div', { class: 'home-streak' }, icon('flame', 'fl'),
-        streak ? `Racha de ${streak} ${streak === 1 ? 'día' : 'días'}` : 'Empieza hoy tu racha'),
+        stat('dish', 'y', `${count('receive')}/${ls.length}`, 'Recepción'),
+        stat('tower', 'y', `${count('send')}/${ls.length}`, 'Envío'),
+        stat('crown', 'y', `${ch.filter(passed).length}/${ch.length}`, 'Desafíos'),
+        stat('flame', streak ? 'fl' : 'off', `${streak} ${streak === 1 ? 'día' : 'días'}`, 'Racha'))),
       h('div', { class: 'lcards' }, ls.map((l) => lessonCard(l, nextOf))));
     const subs = COURSE.sections.flatMap((s) => s.subs);
     const nextSub = subs[subs.indexOf(sub) + 1];
@@ -398,15 +416,28 @@
     const sheet = h('div', { class: 'sheet-back', onclick: (e) => { if (e.target === sheet) close(); } },
       h('div', { class: 'sheet' },
         h('h2', {}, 'Cómo funciona'),
-        h('p', {}, h('strong', {}, 'Lecciones'), ': aprendes caracteres nuevos de dos en dos.'),
-        h('p', {}, h('strong', {}, 'Repasos'), ': practicas todo lo aprendido en la subsección.'),
+        h('p', {}, h('strong', {}, 'Lecciones'), ': aprendes caracteres nuevos, mezclados con alguno anterior.'),
+        h('p', {}, h('strong', {}, 'Repasos'), ': practicas todo lo aprendido en la subsección, con más preguntas de lo que más fallas.'),
         h('p', {}, h('strong', {}, 'Desafíos'), `: ${Course.TOTAL.challenge} preguntas y ${Course.LIVES} vidas.`),
         h('p', {}, 'Cada sesión se hace en ', h('strong', {}, 'recepción'), ' (escuchar e identificar) y en ',
           h('strong', {}, 'envío'), ' (transmitir con la tecla). Los dos modos avanzan por separado y se superan con un ',
           `${Course.PASS} % de aciertos.`),
+        h('ul', { class: 'legend' }, [
+          [icon('dish', 'st done'), 'Recepción superada'],
+          [icon('tower', 'st done'), 'Envío superado'],
+          [h('span', { class: 'st dot' }), 'La siguiente que te toca'],
+          [icon('lock', 'st locked'), 'Bloqueada hasta superar la anterior']
+        ].map(([ico, text]) => h('li', {}, ico, text))),
         h('button', { class: 'btn primary', onclick: close }, 'Entendido')));
     document.body.append(sheet);
     onCleanup(close);
+  }
+
+  // Barra fina con la parte de las sesiones ya superadas en algún modo.
+  function progressLine(lessons) {
+    const fill = h('div', {});
+    fill.style.width = `${(lessons.filter(passed).length / lessons.length) * 100}%`;
+    return h('div', { class: 'sec-bar', 'aria-hidden': 'true' }, fill);
   }
 
   function renderSections() {
@@ -430,20 +461,21 @@
           },
             sec === cur.section && h('span', { class: 'st dot' }),
             h('div', { class: 'home-sec' }, `Sección ${sec.num}`),
-            h('div', { class: 'sec-title' }, sec.title)),
+            h('div', { class: 'sec-title' }, sec.title),
+            progressLine(sec.subs.flatMap((s) => s.lessons))),
           open && h('div', { class: 'sec-subs' }, sec.subs.map((s) => {
             const n = s.lessons.filter(passed).length;
             return h('button', {
               class: 'sec-sub' + (s === cur ? ' cur' : ''),
               onclick: () => { state.subId = s.id; state.sel = undefined; state.scrolled = false; go('course'); }
-            }, h('span', {}, s.title), h('span', { class: 'muted' }, `${n}/${s.lessons.length}`));
+            }, h('span', {}, s.title), h('span', { class: 'muted' }, n === s.lessons.length ? icon('check', 'all-done') : `${n}/${s.lessons.length}`));
           })));
       })));
   }
 
   // ------------------------------------------------------------ Sesión
 
-  // Tiempo que se muestra la respuesta antes de pasar a la siguiente.
+  // Tiempo que se muestra un acierto antes de pasar a la siguiente.
   const REVEAL_MS = 1500;
 
   // El cronómetro de envío recuerda la velocidad aprendida entre preguntas.
@@ -452,9 +484,9 @@
   function startLesson(lesson, mode) {
     state.run = {
       lesson, mode,
-      next: Course.questions(lesson),
+      next: Course.questions(lesson, Math.random, (it) => Recall.weakness(store.marks, mode, it.text)),
       intro: lesson.type === 'learn' && mode === 'receive' && !done(lesson, mode) ? lesson.newItems.slice() : [],
-      correct: 0, answered: 0, streak: 0,
+      correct: 0, answered: 0, streak: 0, log: [], missed: new Map(),
       lives: lesson.lives,
       finished: false
     };
@@ -464,10 +496,37 @@
     go('lesson');
   }
 
+  // Vuelve a la lista. Tras superar una sesión deja elegida la siguiente.
+  function toCourse() {
+    const run = state.run;
+    const next = run && run.passed && COURSE.lessons[run.lesson.index + 1];
+    if (next) {
+      state.sel = next.id;
+      state.subId = next.sub.id;
+    }
+    state.scrolled = false;
+    go('course');
+  }
+
+  // Salir a medias pierde lo respondido: se pregunta antes.
+  function leaveLesson() {
+    const run = state.run;
+    if (!run || run.finished || !run.answered) return toCourse();
+    const close = () => sheet.remove();
+    const sheet = h('div', { class: 'sheet-back', onclick: (e) => { if (e.target === sheet) close(); } },
+      h('div', { class: 'sheet', role: 'dialog', 'aria-label': 'Salir de la sesión' },
+        h('h2', {}, '¿Salir de la sesión?'),
+        h('p', { class: 'sheet-sub' }, `Llevas ${run.answered} de ${run.lesson.total} preguntas. Si sales, no se guardará la nota.`),
+        h('button', { class: 'btn primary', onclick: close }, 'Seguir practicando'),
+        h('button', { class: 'btn danger', onclick: toCourse }, 'Salir')));
+    document.body.append(sheet);
+    onCleanup(close);
+  }
+
   function lessonHeader(run, hearts) {
     const L = run.lesson;
     return h('header', { class: 'lesson-head' },
-      h('button', { class: 'close-btn', 'aria-label': 'Salir', onclick: () => go('course') }, icon('close')),
+      h('button', { class: 'close-btn', 'aria-label': 'Salir', onclick: leaveLesson }, icon('close')),
       h('div', { class: 'lesson-titles' },
         h('div', { class: 'lesson-sub' }, `${L.subTitle} | ${L.title}`),
         h('div', { class: 'lesson-mode' }, MODE_NAME[run.mode])),
@@ -486,13 +545,13 @@
       hearts.replaceChildren(...Array.from({ length: Course.LIVES }, (_, i) => icon('heart', i < run.lives ? 'on' : '')));
     };
     drawHearts();
-    // Franja: aciertos/respondidas, barra de preguntas respondidas y racha.
+    // Franja: preguntas respondidas del total, un tramo por pregunta (acierto o fallo) y racha.
     const count = h('span', { class: 'count' });
-    const fill = h('div', {});
+    const segs = Array.from({ length: L.total }, () => h('span', {}));
     const streak = h('span', { class: 'streak' });
     const drawStrip = () => {
-      count.textContent = `${run.correct}/${run.answered}`;
-      fill.style.width = `${Math.min(1, run.answered / L.total) * 100}%`;
+      count.textContent = `${run.answered}/${L.total}`;
+      segs.forEach((s, i) => { s.className = i in run.log ? (run.log[i] ? 'hit' : 'miss') : i === run.answered ? 'now' : ''; });
       streak.replaceChildren(icon('flame'), String(run.streak));
       streak.classList.toggle('hot', run.streak > 0);
     };
@@ -501,9 +560,11 @@
     const prompt = h('p', { class: 'card-prompt' });
     const big = h('div', { class: 'card-big' });
     const pat = h('div', { class: 'card-pattern' });
+    // Significado de abreviaturas, códigos Q y prosignos, al presentarlos y tras responder.
+    const mean = h('p', { class: 'card-mean' });
     const eyeBtn = h('button', { class: 'round-btn', 'aria-label': 'Mostrar código' });
     const playBtn = h('button', { class: 'round-btn active', 'aria-label': 'Reproducir' }, icon('play'));
-    const card = h('div', { class: 'qcard' }, prompt, big, pat, h('div', { class: 'card-actions' }, eyeBtn, playBtn));
+    const card = h('div', { class: 'qcard' }, prompt, big, mean, pat, h('div', { class: 'card-actions' }, eyeBtn, playBtn));
 
     const tools = h('div', { class: 'toolbar' },
       h('button', { class: 'tool', 'aria-label': 'Ajustes rápidos', onclick: quickSettings }, icon('gear')),
@@ -519,7 +580,7 @@
 
     view.append(h('div', { class: 'lesson' },
       lessonHeader(run, hearts),
-      h('div', { class: 'strip' }, count, h('div', { class: 'ybar' }, fill), streak),
+      h('div', { class: 'strip' }, count, h('div', { class: 'segs', 'aria-hidden': 'true' }, segs), streak),
       h('div', { class: 'stage' }, card),
       tools,
       answers));
@@ -538,13 +599,23 @@
     };
     const play = () => q && playMorse(q.item.morse);
     playBtn.onclick = play;
+    // Puntos y rayas más pequeños cuanto más largo es el código, para que quepa
+    // en la tarjeta. `pulseBase` son el ancho del punto y lo que crece hasta raya.
+    let pulseBase = [15, 31];
+    const sizePattern = (morse) => {
+      const marks = morse.replace(/[^.-]/g, '').length;
+      pat.className = 'card-pattern' + (marks > 16 ? ' tiny' : marks > 5 ? ' mid' : '');
+      pulseBase = marks > 16 ? [5, 10] : marks > 5 ? [9, 18] : [15, 31];
+    };
     const sizeBig = (text) => big.classList.toggle('long', text.length > 3);
 
     // Presentación de los caracteres nuevos (solo la primera vez).
     const intro = () => {
       const it = run.intro.shift();
       card.className = 'qcard';
-      prompt.textContent = 'Nuevo carácter';
+      prompt.textContent = it.text.length > 1 && !it.text.startsWith('<') ? 'Nueva palabra' : 'Nuevo carácter';
+      mean.textContent = it.meaning;
+      sizePattern(it.morse);
       big.textContent = it.text;
       sizeBig(it.text);
       showPattern(it.morse);
@@ -560,15 +631,46 @@
       render();
     };
 
-    // Registra la respuesta, muestra la solución y pasa a la siguiente.
-    const resolve = (ok, sent) => {
+    // Al fallar se espera a que el usuario siga: puede volver a oír su respuesta
+    // y la correcta tantas veces como quiera.
+    const compare = (mine, end) => {
+      const side = (cls, label, text, morse) => h('button', {
+        class: 'cmp ' + cls, 'aria-label': `Oír ${label.toLowerCase()}`, onclick: () => playMorse(morse)
+      },
+        h('span', { class: 'cmp-label' }, icon('play'), label),
+        text && h('span', { class: 'cmp-text' + (text.length > 4 ? ' long' : '') }, text),
+        patternEl(morse));
+      const shown = performance.now();
+      const it = q.item;
+      answers.className = 'answers compare' + (it.morse.length > 24 ? ' small' : '');
+      answers.replaceChildren(
+        side('bad', 'Tu respuesta', mine.text, mine.morse),
+        side('ok', 'Correcta', it.text, it.morse),
+        h('button', {
+          class: 'answer primary', onclick: () => {
+            // Un toque que iba para el manipulador o el teclado no debe saltarse la corrección.
+            if (performance.now() - shown < 450) return;
+            player.stop();
+            light(false);
+            if (end) finish();
+            else ask();
+          }
+        }, end ? 'Ver resultado' : 'Continuar'));
+    };
+
+    // Registra la respuesta y muestra la solución. Si acierta, sigue sola.
+    const resolve = (ok, mine) => {
       busy = true;
       run.answered++;
+      run.log.push(ok);
+      Recall.record(store.marks, run.mode, q.item.text, ok);
+      save();
       if (ok) {
         run.correct++;
         run.streak++;
       } else {
         run.streak = 0;
+        run.missed.set(q.item, (run.missed.get(q.item) || 0) + 1);
         if (run.lives !== null) run.lives--;
       }
       drawStrip();
@@ -576,14 +678,16 @@
       big.textContent = q.item.text;
       sizeBig(q.item.text);
       big.classList.add('reveal');
+      mean.textContent = q.item.meaning;
       if (run.mode === 'send') {
         card.classList.add(ok ? 'ok' : 'bad');
-        if (!ok) pat.replaceChildren(sent ? patternEl(sent, 'bad') : '', patternEl(q.item.morse, 'ok'));
+        if (!ok) pat.replaceChildren();
       }
       if (S.vibrate && navigator.vibrate) navigator.vibrate(ok ? 30 : [60, 60, 60]);
       if (!ok) playMorse(q.item.morse);
       const end = run.answered >= L.total || run.lives === 0;
-      later(end ? finish : ask, REVEAL_MS);
+      if (ok) later(end ? finish : ask, REVEAL_MS);
+      else compare(mine, end);
     };
 
     const ask = () => {
@@ -591,7 +695,9 @@
       q = run.next();
       card.className = 'qcard';
       big.classList.remove('reveal');
+      mean.textContent = '';
       pat.replaceChildren();
+      sizePattern(q.item.morse);
       if (run.mode === 'receive') askReceive();
       else askSend();
     };
@@ -621,7 +727,7 @@
               if (busy) return;
               const ok = c === q.item.text;
               markChoice(e.currentTarget, ok, keys[q.item.text]);
-              resolve(ok);
+              resolve(ok, { text: c, morse: Morse.encode(c) });
             }
           }, c);
           return keys[c];
@@ -634,7 +740,7 @@
             if (busy) return;
             const ok = o === q.item;
             markChoice(e.currentTarget, ok, btns[q.options.indexOf(q.item)]);
-            resolve(ok);
+            resolve(ok, o);
           }
         }, o.text));
         answers.className = `answers n${q.options.length}${long ? ' long' : ''}`;
@@ -672,7 +778,7 @@
           const ms = performance.now() - t0;
           const th = sendTimer.threshold;
           // Sigue creciendo mientras se mantenga pulsado, sin tope de raya.
-          pulse.style.width = `${Math.min(15 + (31 * ms) / th, 240)}px`;
+          pulse.style.width = `${Math.min(pulseBase[0] + (pulseBase[1] * ms) / th, 240)}px`;
           pulse.className = ms >= th ? 'dash pulse' : 'dot pulse';
           raf = requestAnimationFrame(tick);
         };
@@ -695,7 +801,8 @@
       answers.className = 'answers single';
       answers.replaceChildren(pad);
       bindKey(pad, {
-        enabled: () => !busy,
+        // La barra espaciadora se escucha en toda la página: solo vale el de la pregunta actual.
+        enabled: () => !busy && pad.isConnected,
         down: () => { clearTimeout(idle); startPulse(); },
         up: (ms) => {
           stopPulse();
@@ -703,13 +810,13 @@
           if (st === 'progress') {
             draw();
             // Si se deja a medias, cuenta como fallo.
-            idle = setTimeout(() => { if (!busy) resolve(false, judge.morse()); }, Math.max(1500, 7 * sendTimer.dot));
+            idle = setTimeout(() => { if (!busy && pad.isConnected) resolve(false, { morse: judge.morse() }); }, Math.max(1500, 7 * sendTimer.dot));
             timers.push(idle);
           } else if (st === 'ok') {
             draw('ok');
             resolve(true);
           } else {
-            resolve(false, judge.morse());
+            resolve(false, { morse: judge.morse() });
           }
         }
       });
@@ -766,6 +873,46 @@
     return el;
   }
 
+  // Subsección entera superada en recepción con buena media, sin haber propuesto
+  // aún subir la velocidad por ella.
+  function masteredSub(sub) {
+    if (store.offers[sub.id] || S.wpm >= 60 && S.eff >= 60) return false;
+    if (!sub.lessons.every((l) => done(l, 'receive'))) return false;
+    return sub.lessons.reduce((a, l) => a + best(l, 'receive'), 0) / sub.lessons.length >= 90;
+  }
+
+  function speedOffer(run) {
+    const sub = run.lesson.sub;
+    const to = Recall.fasterSpeed(S.wpm, S.eff);
+    const answer = (yes) => {
+      run.offer = false;
+      store.offers[sub.id] = true;
+      if (yes) Object.assign(S, to);
+      save();
+      box.remove();
+      if (yes) toast(`Velocidad: ${to.eff} ppm. Puedes cambiarla en Ajustes.`);
+    };
+    const box = h('section', { class: 'offer' },
+      h('strong', {}, `Dominas «${sub.title}»`),
+      h('p', {}, S.eff < S.wpm
+        ? `¿Subes de ${S.eff} a ${to.eff} palabras por minuto? Los caracteres suenan igual, con menos pausa entre ellos.`
+        : `¿Subes de ${S.wpm} a ${to.wpm} palabras por minuto?`),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => answer(false) }, 'Ahora no'),
+        h('button', { class: 'btn', onclick: () => answer(true) }, `Subir a ${to.eff}`)));
+    return box;
+  }
+
+  // Lo fallado en la sesión, de más a menos. Al tocarlo suena.
+  function missedList(run) {
+    const top = [...run.missed].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    return h('div', { class: 'missed' },
+      h('p', { class: 'muted small' }, 'Te han costado. Toca para oírlos:'),
+      h('div', { class: 'missed-row' }, top.map(([it, n]) => h('button', {
+        class: 'chip', 'aria-label': `${it.text}, ${n} ${n === 1 ? 'fallo' : 'fallos'}`, onclick: () => playMorse(it.morse)
+      }, it.text, n > 1 && h('span', { class: 'muted' }, `×${n}`)))));
+  }
+
   function renderResult(run) {
     const L = run.lesson;
     const outOfLives = run.lives === 0;
@@ -776,29 +923,30 @@
       const key = `${L.id}:${run.mode}`;
       const score = outOfLives ? Math.min(pct, Course.PASS - 1) : pct;
       if (!(store.progress[key] >= score)) store.progress[key] = score;
+      run.passed = ok;
+      run.offer = ok && run.mode === 'receive' && masteredSub(L.sub);
       save();
       bumpStreak();
     }
-    const next = COURSE.lessons[L.index + 1];
+    const next = ok && COURSE.lessons[L.index + 1];
     view.append(h('div', { class: 'lesson result-screen' },
       lessonHeader(run),
-      h('div', { class: 'result-body' },
+      h('div', { class: 'result-body' + (run.offer ? ' with-offer' : '') },
         h('h2', {}, outOfLives ? 'Desafío no superado' : 'Sesión completada'),
         h('div', { class: 'ring-wrap' }, ring(pct),
           h('div', { class: 'ring-text' },
             h('strong', {}, `${pct}%`),
             h('span', {}, `${run.correct} / ${run.answered} Correctas`))),
-        h('p', { class: 'result-msg' }, resultMessage(pct, outOfLives))),
+        run.offer ? speedOffer(run) : h('p', { class: 'result-msg' }, resultMessage(pct, outOfLives)),
+        run.missed.size > 0 && missedList(run)),
       h('div', { class: 'result-actions' },
-        h('button', { class: 'answer', onclick: () => startLesson(L, run.mode) }, 'Reintentar'),
-        h('button', {
-          class: 'answer primary', onclick: () => {
-            state.sel = ok && next ? next.id : L.id;
-            if (ok && next) state.subId = next.sub.id;
-            state.scrolled = false;
-            go('course');
-          }
-        }, 'Continuar'))));
+        ok
+          ? h('button', { class: 'answer', onclick: () => startLesson(L, run.mode) }, 'Reintentar')
+          : h('button', { class: 'answer', onclick: toCourse }, 'Lecciones'),
+        !ok ? h('button', { class: 'answer primary', onclick: () => startLesson(L, run.mode) }, 'Reintentar')
+          : next ? h('button', { class: 'answer primary', onclick: () => startLesson(next, run.mode) },
+            'Siguiente', h('span', { class: 'next-name' }, next.title))
+            : h('button', { class: 'answer primary', onclick: toCourse }, 'Terminar'))));
   }
 
   // Conecta un botón como manipulador: tono y salidas mientras está pulsado,
@@ -821,8 +969,9 @@
       navigator.vibrate(0);
     };
     const down = (e) => {
+      if (opts.enabled && !opts.enabled()) return;
       if (e) e.preventDefault();
-      if (downAt !== null || (opts.enabled && !opts.enabled())) return;
+      if (downAt !== null) return;
       downAt = performance.now();
       pad.classList.add('down');
       if (S.out.sound) player.toneOn(S.freq, S.volume, S.wave);
@@ -899,10 +1048,19 @@
 
   // ------------------------------------------------------------ Práctica
 
-  const SOURCES = [{ id: 'learned', title: 'Lo aprendido en el curso' }]
+  const SOURCES = [{ id: 'learned', title: 'Lo aprendido en el curso' }, { id: 'weak', title: 'Lo que más fallas' }]
     .concat(COURSE.sections.map((s) => ({ id: s.id, title: s.title })));
 
+  // Lo que más se falla al escuchar, en cualquier parte del curso.
+  function weakItems() {
+    return Recall.weakest(store.marks, 'receive', Object.values(COURSE.items), 10);
+  }
+
   function sourceItems(id) {
+    if (id === 'weak') {
+      const w = weakItems();
+      return w.length ? w : sourceItems('learned');
+    }
     if (id === 'learned') {
       const l = learnedItems();
       return l.length ? l : COURSE.sections[0].items.slice(0, 4);
@@ -925,9 +1083,16 @@
 
   function sourceSelect(onchange) {
     state.practiceSource = state.practiceSource || 'learned';
+    const note = h('span', { class: 'muted small source-note' });
+    const describe = () => {
+      const w = state.practiceSource === 'weak' ? weakItems() : null;
+      note.textContent = !w ? '' : w.length ? w.map((i) => i.text).join(' · ')
+        : 'No tienes fallos recientes: practicas lo aprendido.';
+    };
+    describe();
     return h('label', { class: 'field' }, 'Contenido',
-      h('select', { onchange: (e) => { state.practiceSource = e.target.value; onchange(); } },
-        SOURCES.map((s) => h('option', { value: s.id, selected: s.id === state.practiceSource }, s.title))));
+      h('select', { onchange: (e) => { state.practiceSource = e.target.value; describe(); onchange(); } },
+        SOURCES.map((s) => h('option', { value: s.id, selected: s.id === state.practiceSource }, s.title))), note);
   }
 
   function practiceReceive(card) {
@@ -959,6 +1124,8 @@
       if (!input.value.trim()) return;
       const ok = Course.sameText(input.value, current.text);
       stats.total++;
+      Recall.record(store.marks, 'receive', current.text, ok);
+      save();
       if (ok) stats.ok++;
       updateStats();
       fb.className = 'feedback-inline ' + (ok ? 'ok' : 'bad');
@@ -1269,6 +1436,7 @@
       S.reminder = Object.assign({}, DEFAULTS.reminder, merged.settings.reminder);
       store.progress = merged.progress;
       store.streak = merged.streak;
+      store.marks = merged.marks;
       save();
       applyTheme();
       scheduleReminder();
@@ -1366,7 +1534,7 @@
         toggle('unlockAll', 'Desbloquear todo', 'Acceder a cualquier lección sin completar las anteriores.'),
         h('button', {
           class: 'btn danger', onclick: () => {
-            if (confirm('¿Borrar todo el progreso del curso?')) { store.progress = {}; save(); render(); }
+            if (confirm('¿Borrar todo el progreso del curso?')) { store.progress = {}; store.marks = {}; store.offers = {}; save(); render(); }
           }
         }, 'Reiniciar progreso')),
       h('p', { class: 'muted small center' }, 'Código Morse Completo · libre y sin anuncios'));
@@ -1399,6 +1567,7 @@
     NativeApp.onBack(() => {
       const sheet = document.querySelector('.sheet-back');
       if (sheet) sheet.remove();
+      else if (state.route === 'lesson') leaveLesson();
       else if (state.route !== 'course') go('course');
       else NativeApp.exit();
     });

@@ -3,6 +3,8 @@
 (function (root) {
   'use strict';
 
+  const Recall = root.Recall || require('./recall.js');
+
   const PREFIX = 'MORSE1:';
   const KIND = 'morse-completo';
   // Ajustes propios de cada dispositivo que no se copian al importar.
@@ -25,7 +27,8 @@
   function toJSON(store, now = new Date()) {
     return JSON.stringify({
       kind: KIND, version: 1, exported: now.toISOString(),
-      settings: store.settings || {}, progress: store.progress || {}, streak: store.streak || null
+      settings: store.settings || {}, progress: store.progress || {}, streak: store.streak || null,
+      marks: store.marks || {}
     });
   }
 
@@ -74,7 +77,7 @@
       if (current.settings && k in current.settings) settings[k] = current.settings[k];
       else delete settings[k];
     }
-    return { settings, progress, streak: newerStreak(current.streak, incoming.streak) };
+    return { settings, progress, streak: newerStreak(current.streak, incoming.streak), marks: Recall.merge(current.marks, incoming.marks) };
   }
 
   function summary(data, isPassed) {

@@ -13,15 +13,21 @@ aprendido y desafíos con 3 vidas: tras la lección 3 y luego cada dos lecciones
 
 Todas las sesiones se hacen en dos modos que avanzan por separado:
 
-- **Recepción**: suena el código y eliges la respuesta. En las lecciones hay dos botones;
-  en repasos y desafíos, un teclado completo con solo lo aprendido activo. Se muestra la
-  solución durante 1,5 segundos y se pasa a la siguiente.
+- **Recepción**: suena el código y eliges la respuesta. En las lecciones, lo nuevo se
+  mezcla con una o dos cosas anteriores;
+  en repasos y desafíos, un teclado completo con solo lo aprendido activo. Al
+  acertar se pasa solo a la siguiente; al fallar puedes comparar cómo suenan tu respuesta
+  y la correcta antes de continuar.
 - **Envío**: transmites el carácter manteniendo pulsada la zona inferior (o la barra
   espaciadora). Cada pulso se dibuja mientras lo mantienes (crece y pasa a raya al
   superar el umbral); la app aprende tu velocidad y comprueba cada punto y raya al momento.
 
 Una sesión se supera con un 80 % de aciertos (sesiones de 20, 25 y 15 preguntas). La
 pantalla de Lecciones muestra el progreso de recepción, desafíos y envío y la racha de días.
+
+La app recuerda los últimos 10 resultados de cada elemento: en los repasos salen más los que
+fallas y en Práctica puedes elegir «Lo que más fallas». Al dominar una subsección propone
+subir la velocidad.
 
 **Salidas** (se activan y desactivan en cualquier momento, también durante una lección):
 🔊 sonido · 📳 vibración · ⚡ destello de pantalla · 🔦 linterna del móvil.
@@ -106,6 +112,7 @@ js/morse.js           Tabla Morse, codificación, temporización, audio y manipu
 js/course.js          Estructura del curso y generador de ejercicios
 js/app.js             Interfaz
 js/reminder.js        Cálculo de los avisos del recordatorio diario
+js/recall.js          Aciertos y fallos por elemento, para insistir en lo que cuesta
 js/backup.js          Exportar e importar el progreso
 js/native.js          Puente con la app Android (notificaciones, linterna, botón atrás)
 sw.js                 Caché sin conexión de la versión web

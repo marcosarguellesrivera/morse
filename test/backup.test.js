@@ -83,6 +83,15 @@ test('importa los ajustes pero conserva el recordatorio y las salidas de este di
   assert.deepStrictEqual(s.out, cur.settings.out);
 });
 
+test('los fallos viajan en la copia y las copias antiguas siguen valiendo', () => {
+  const data = Object.assign(sample(), { marks: { 'receive:Ñ': '0101' } });
+  const back = Backup.decode(Backup.encode(data));
+  assert.deepStrictEqual(back.marks, data.marks);
+  assert.deepStrictEqual(Backup.merge({ progress: {}, marks: { 'send:A': '1' } }, back).marks,
+    { 'send:A': '1', 'receive:Ñ': '0101' });
+  assert.deepStrictEqual(Backup.merge(data, { progress: {} }).marks, data.marks);
+});
+
 test('resume lo que trae una copia', () => {
   const sum = Backup.summary(sample(), (s) => s >= 80);
   assert.deepStrictEqual(sum, { sessions: 2, passed: 1, streak: 5 });
